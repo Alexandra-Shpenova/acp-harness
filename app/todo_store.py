@@ -46,7 +46,7 @@ class TodoStore:
                 return t
         raise KeyError(f"Задачи #{task_id} нет")
 
-    def delete(self, task_id: int) -> Task:
+    def delete_task(self, task_id: int) -> Task:
         tasks = self._load()
         for t in tasks:
             if t.id == task_id:

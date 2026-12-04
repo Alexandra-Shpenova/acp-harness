@@ -3,8 +3,16 @@ from harness.tools import execute_tool
 
 MAX_STEPS = 10  # предохранитель от бесконечного цикла
 
+def print_report(kind: str, data: dict) -> None:
+    """Отчёт по умолчанию — просто печать в консоль, как раньше."""
+    if kind == "text":
+        print("агент:", data["text"])
+    elif kind == "tool_call":
+        print(f"  ⚙ {data['name']}({data['input']})")
+    elif kind == "tool_result":
+        print(f"    → {data['result']}")
 
-def run_turn(brain, store: TodoStore, history: list, user_text: str) -> None:
+def run_turn(brain, store: TodoStore, history: list, user_text: str, report=print_report) -> None:
     """Один ход агента: от сообщения пользователя до финального ответа."""
     history.append({"role": "user", "content": user_text})
 
@@ -15,7 +23,8 @@ def run_turn(brain, store: TodoStore, history: list, user_text: str) -> None:
 
         for block in content:
             if block["type"] == "text":
-                print("агент:", block["text"])
+                #print("агент:", block["text"])
+                report("text", {"text": block["text"]}) 
 
         # 2. Если инструменты не нужны — ход закончен.
         tool_calls = [block for block in content if block["type"] == "tool_use"]
@@ -25,14 +34,15 @@ def run_turn(brain, store: TodoStore, history: list, user_text: str) -> None:
         # 3. Выполняем каждый запрошенный инструмент.
         results = []
         for call in tool_calls:
-            print(f"  ⚙ {call['name']}({call['input']})")
+            #print(f"  ⚙ {call['name']}({call['input']})")
+            report("tool_call", {"id": call["id"], "name": call["name"], "input": call["input"]}) 
             try:
                 result = execute_tool(store, call["name"], call["input"])
                 is_error = False
             except Exception as e:
                 result = f"Ошибка: {e}"
                 is_error = True
-            print(f"    → {result}")
+            report("tool_result", {"id": call["id"], "result": result, "ok": not is_error})
             results.append({
                 "type": "tool_result",
                 "tool_use_id": call["id"],  # к какой просьбе относится этот результат

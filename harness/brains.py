@@ -8,7 +8,7 @@ class RuleBrain:
     def __init__(self) -> None:
         self.counter = 0
 
-    def respone(self, history: list) -> list:
+    def respond(self, history: list) -> list:
         '''Получеает историю и возвращает ответ ассистента (список блоков)'''
         last = history[-1]["content"]
 

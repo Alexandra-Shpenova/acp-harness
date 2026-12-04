@@ -10,7 +10,7 @@ def run_turn(brain, store: TodoStore, history: list, user_text: str) -> None:
 
     for step in range(MAX_STEPS):
         # 1. Спрашиваем «мозг», что делать дальше. Он видит всю историю.
-        content = brain.respone(history)
+        content = brain.respond(history)
         history.append({"role": "assistant", "content": content})
 
         for block in content:

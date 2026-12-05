@@ -3,7 +3,7 @@ from harness.tools import execute_tool
 
 MAX_STEPS = 10  # предохранитель от бесконечного цикла
 
-def print_report(kind: str, data: dict) -> None:
+async def print_report(kind: str, data: dict) -> None:
     """Отчёт по умолчанию — просто печать в консоль, как раньше."""
     if kind == "text":
         print("агент:", data["text"])
@@ -12,19 +12,19 @@ def print_report(kind: str, data: dict) -> None:
     elif kind == "tool_result":
         print(f"    → {data['result']}")
 
-def run_turn(brain, store: TodoStore, history: list, user_text: str, report=print_report) -> None:
+async def run_turn(brain, store: TodoStore, history: list, user_text: str, report=print_report) -> None:
     """Один ход агента: от сообщения пользователя до финального ответа."""
     history.append({"role": "user", "content": user_text})
 
     for step in range(MAX_STEPS):
         # 1. Спрашиваем «мозг», что делать дальше. Он видит всю историю.
-        content = brain.respond(history)
+        content = await brain.respond(history)
         history.append({"role": "assistant", "content": content})
 
         for block in content:
             if block["type"] == "text":
                 #print("агент:", block["text"])
-                report("text", {"text": block["text"]}) 
+                await report("text", {"text": block["text"]}) 
 
         # 2. Если инструменты не нужны — ход закончен.
         tool_calls = [block for block in content if block["type"] == "tool_use"]
@@ -35,14 +35,14 @@ def run_turn(brain, store: TodoStore, history: list, user_text: str, report=prin
         results = []
         for call in tool_calls:
             #print(f"  ⚙ {call['name']}({call['input']})")
-            report("tool_call", {"id": call["id"], "name": call["name"], "input": call["input"]}) 
+            await report("tool_call", {"id": call["id"], "name": call["name"], "input": call["input"]}) 
             try:
                 result = execute_tool(store, call["name"], call["input"])
                 is_error = False
             except Exception as e:
                 result = f"Ошибка: {e}"
                 is_error = True
-            report("tool_result", {"id": call["id"], "result": result, "ok": not is_error})
+            await report("tool_result", {"id": call["id"], "result": result, "ok": not is_error})
             results.append({
                 "type": "tool_result",
                 "tool_use_id": call["id"],  # к какой просьбе относится этот результат

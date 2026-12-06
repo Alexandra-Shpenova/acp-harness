@@ -1,5 +1,8 @@
 from app.todo_store import TodoStore
 
+# Опасные инструменты: перед ними харнес спросит разрешение у человека.
+NEEDS_PERMISSION = {"delete_task"}
+
 TOOLS = [
     {
         "name": "add_task",

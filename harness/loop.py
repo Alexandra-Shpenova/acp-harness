@@ -1,5 +1,7 @@
+import asyncio
+
 from app.todo_store import TodoStore
-from harness.tools import execute_tool
+from harness.tools import NEEDS_PERMISSION, execute_tool
 
 MAX_STEPS = 10  # предохранитель от бесконечного цикла
 
@@ -12,7 +14,13 @@ async def print_report(kind: str, data: dict) -> None:
     elif kind == "tool_result":
         print(f"    → {data['result']}")
 
-async def run_turn(brain, store: TodoStore, history: list, user_text: str, report=print_report) -> None:
+async def ask_in_console(call_id: str, name: str, args: dict) -> bool:
+    """Спросить разрешение по умолчанию — прямо в консоли."""
+    answer = await asyncio.to_thread(input, f"  ? агент хочет {name}({args}). Разрешить? [y/N] ")
+    return answer.strip().lower() in ("y", "yes", "д", "да")
+
+async def run_turn(brain, store: TodoStore, history: list, user_text: str,
+                   report=print_report, ask_permission=ask_in_console) -> None:
     """Один ход агента: от сообщения пользователя до финального ответа."""
     history.append({"role": "user", "content": user_text})
 
@@ -36,12 +44,17 @@ async def run_turn(brain, store: TodoStore, history: list, user_text: str, repor
         for call in tool_calls:
             #print(f"  ⚙ {call['name']}({call['input']})")
             await report("tool_call", {"id": call["id"], "name": call["name"], "input": call["input"]}) 
-            try:
-                result = execute_tool(store, call["name"], call["input"])
-                is_error = False
-            except Exception as e:
-                result = f"Ошибка: {e}"
+            if call["name"] in NEEDS_PERMISSION and not await ask_permission(call["id"], call["name"], call["input"]):
+                # Отказ — тоже результат: модель должна узнать, что действие не выполнено.
+                result = "Пользователь не разрешил это действие."
                 is_error = True
+            else:
+                try:
+                    result = execute_tool(store, call["name"], call["input"])
+                    is_error = False
+                except Exception as e:
+                    result = f"Ошибка: {e}"
+                    is_error = True
             await report("tool_result", {"id": call["id"], "result": result, "ok": not is_error})
             results.append({
                 "type": "tool_result",

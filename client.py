@@ -8,8 +8,8 @@ import asyncio
 import json
 import sys
 
-from acp import PROTOCOL_VERSION, connect_to_agent
-from acp.schema import Implementation, TextContentBlock
+from acp import PROTOCOL_VERSION, RequestPermissionResponse, connect_to_agent
+from acp.schema import AllowedOutcome, Implementation, TextContentBlock
 from acp.ws import create_websocket_stream
 
 
@@ -23,6 +23,12 @@ class ConsoleClient:
             print(f"  ⚙ {update.title}({update.raw_input})")
         elif update.session_update == "tool_call_update":
             print(f"    → {update.raw_output}")
+
+    async def request_permission(self, session_id: str, tool_call, options, **kwargs) -> RequestPermissionResponse:
+        # Сервер прислал ЗАПРОС «можно?». Спрашиваем человека и возвращаем ответ.
+        answer = await asyncio.to_thread(input, f"  ? агент просит разрешение: {tool_call.title}. Разрешить? [y/N] ")
+        option_id = "allow" if answer.strip().lower() in ("y", "yes", "д", "да") else "reject"
+        return RequestPermissionResponse(outcome=AllowedOutcome(outcome="selected", option_id=option_id))
 
 
 def trace(event) -> None:

@@ -10,9 +10,11 @@ from acp import PROTOCOL_VERSION, InitializeResponse, NewSessionResponse, Prompt
 from acp.schema import (
     AgentMessageChunk,
     Implementation,
+    PermissionOption,
     TextContentBlock,
     ToolCallProgress,
     ToolCallStart,
+    ToolCallUpdate,
 )
 from acp.ws.server import handle_websocket
 from dotenv import load_dotenv
@@ -64,7 +66,19 @@ class TodoAgent:
                                           raw_output=data["result"])
             await self.conn.session_update(session_id=session_id, update=update)
 
-        await run_turn(brain, store, self.sessions[session_id], text, report)
+        async def ask_permission(call_id: str, name: str, args: dict) -> bool:
+            # Это ЗАПРОС от сервера к клиенту. Сервер ждёт, пока человек ответит.
+            response = await self.conn.request_permission(
+                session_id=session_id,
+                tool_call=ToolCallUpdate(tool_call_id=call_id, title=f"{name}({args})"),
+                options=[
+                    PermissionOption(option_id="allow", name="Разрешить", kind="allow_once"),
+                    PermissionOption(option_id="reject", name="Запретить", kind="reject_once"),
+                ],
+            )
+            return response.outcome.outcome == "selected" and response.outcome.option_id == "allow"
+
+        await run_turn(brain, store, self.sessions[session_id], text, report, ask_permission)
         return PromptResponse(stop_reason="end_turn")
 
 
